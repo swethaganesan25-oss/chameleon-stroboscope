@@ -83,6 +83,13 @@
       this.scale = 1;
 
       this.elapsed = 0;
+      this.levelTime = 0;
+      this.totalTime = 0;
+      this.state = "menu";
+      this.lastTimestamp = 0;
+      this.rafId = null;
+      this.running = false;
+
       this.screenShake = 0;
       this.ambientSpores = this._generateAmbientSpores(54);
       this.canopyVines = this._generateCanopyVines();
@@ -90,6 +97,68 @@
 
       this.handleResize();
       window.addEventListener("resize", () => this.handleResize());
+    }
+
+    start() {
+      if (this.running) return;
+      this.running = true;
+      this.lastTimestamp = performance.now();
+      const tick = (now) => {
+        if (!this.running) return;
+        const rawDt = (now - this.lastTimestamp) / 1000;
+        this.lastTimestamp = now;
+        const dt = CS.clamp(rawDt, 0, 0.05);
+
+        this.update(dt);
+        this.render(dt);
+
+        this.rafId = requestAnimationFrame(tick);
+      };
+      this.rafId = requestAnimationFrame(tick);
+    }
+
+    stop() {
+      this.running = false;
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    }
+
+    setState(newState) {
+      this.state = newState;
+    }
+
+    togglePause() {
+      if (this.state === "playing") {
+        this.setState("paused");
+      } else if (this.state === "paused") {
+        this.setState("playing");
+        this.lastTimestamp = performance.now();
+      }
+    }
+
+    update(dt) {
+      this.elapsed += dt;
+      if (this.screenShake > 0) {
+        this.screenShake = Math.max(0, this.screenShake - dt * 2.8);
+      }
+
+      // Advance ambient spores even on menu for living jungle backdrop
+      for (const s of this.ambientSpores) {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        if (s.y < -12) {
+          s.y = CS.HEIGHT + 12;
+          s.x = Math.random() * CS.WIDTH;
+        }
+        if (s.x < -12) s.x = CS.WIDTH + 12;
+        if (s.x > CS.WIDTH + 12) s.x = -12;
+      }
+
+      if (this.state === "playing") {
+        this.levelTime += dt;
+      }
     }
 
     _generateAmbientSpores(count) {
@@ -257,18 +326,9 @@
       ctx.restore();
     }
 
-    renderAmbientSpores(ctx, dt) {
+    renderAmbientSpores(ctx) {
       ctx.save();
       for (const s of this.ambientSpores) {
-        s.x += s.vx * dt;
-        s.y += s.vy * dt;
-        if (s.y < -12) {
-          s.y = CS.HEIGHT + 12;
-          s.x = Math.random() * CS.WIDTH;
-        }
-        if (s.x < -12) s.x = CS.WIDTH + 12;
-        if (s.x > CS.WIDTH + 12) s.x = -12;
-
         const alpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(this.elapsed * 2.2 + s.phase));
         ctx.globalAlpha = alpha;
         ctx.fillStyle = s.color;
@@ -279,7 +339,7 @@
       ctx.restore();
     }
 
-    render(dt) {
+    render() {
       const ctx = this.ctx;
       ctx.save();
       if (this.screenShake > 0) {
@@ -287,7 +347,7 @@
         ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
       }
       this.renderBackground(ctx);
-      this.renderAmbientSpores(ctx, dt || 0.016);
+      this.renderAmbientSpores(ctx);
       ctx.restore();
     }
   }
