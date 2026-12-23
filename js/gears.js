@@ -92,6 +92,63 @@
       return this.getAlignmentError() <= this.safeArc + (extraTolerance || 0);
     }
 
+    freeze(durationMultiplier) {
+      const mult = durationMultiplier || 1;
+      const wasFrozen = this.frozen;
+      this.frozen = true;
+      this.freezeTimer = this.freezeDuration * mult;
+      this.slowTimer = 0;
+      this.syncFlash = 1;
+      // Snap cleanly onto closest safe boarding alignment
+      const diff = this._bidirectionalDiff(this.angle, this.targetAngle);
+      this.angle -= diff;
+      return !wasFrozen;
+    }
+
+    slowDown(duration) {
+      if (this.frozen) return;
+      this.slowTimer = Math.max(this.slowTimer, duration || 1.4);
+      this.syncFlash = 0.4;
+    }
+
+    triggerMismatch() {
+      this.mismatchFlash = 1;
+    }
+
+    /**
+     * Tests whether the player stands safely on the boarding bridge deck,
+     * hits the spinning gear hazards, or is outside the gear footprint.
+     */
+    evaluatePlayer(player) {
+      const dx = player.x - this.x;
+      const dy = player.y - this.y;
+      const d = Math.hypot(dx, dy);
+      if (d > this.radius + 6) {
+        return "outside";
+      }
+
+      // Transform player into gear-local rotated coordinate frame
+      const cos = Math.cos(-this.angle);
+      const sin = Math.sin(-this.angle);
+      const lx = dx * cos - dy * sin;
+      const ly = dx * sin + dy * cos;
+
+      const onDeck = Math.abs(lx) <= this.radius + 6 && Math.abs(ly) <= this.bridgeHalfWidth + 4;
+      if (onDeck) {
+        // Safe if frozen OR currently well-aligned through the boarding gap
+        if (this.frozen || this.isAligned(0.14)) {
+          return "safe_deck";
+        }
+        return "hazard_moving";
+      }
+
+      // Inside gear disk outside the safe boarding corridor = spinning hazard spokes
+      if (d < this.radius - 4) {
+        return "hazard_tooth";
+      }
+      return "outside";
+    }
+
     render(ctx, elapsed) {
       const p = CS.PIGMENTS[this.pigment] || CS.PIGMENTS.neutral;
       const aligned = this.frozen || this.isAligned(0.06);
