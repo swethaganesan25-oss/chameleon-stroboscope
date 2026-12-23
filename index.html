@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chameleon Stroboscope</title>
+  <meta name="description" content="Master pigment-shift stroboscope networks within chromatic jungle vines to freeze fast-spinning gears across three playable levels." />
+  <link rel="icon" type="image/svg+xml" href="assets/images/chameleon-emblem.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell" class="game-shell">
+    <!-- Top HUD bar (visible during gameplay) -->
+    <header id="hud-top" class="hud hud-top hidden" aria-label="Game status">
+      <div class="hud-group hud-left">
+        <div class="hud-pill level-badge">
+          <span class="hud-label">STAGE</span>
+          <span id="hud-level" class="hud-value">1 / 3</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">TIME</span>
+          <span id="hud-time" class="hud-value">00:00</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div id="hud-level-name" class="level-title-chip">CHROMATIC AWAKENING</div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-pill lives-pill" aria-label="Lives">
+          <span class="hud-label">LIVES</span>
+          <span id="hud-lives" class="lives-icons"></span>
+        </div>
+        <button id="btn-mute" class="hud-icon-btn" type="button" title="Toggle Audio" aria-label="Toggle Audio">🔊</button>
+        <button id="btn-restart" class="hud-icon-btn" type="button" title="Restart Level (R)" aria-label="Restart Level">↺</button>
+        <button id="btn-pause" class="hud-icon-btn" type="button" title="Pause (P)" aria-label="Pause Game">⏸</button>
+      </div>
+    </header>
+
+    <!-- Single-screen responsive Canvas stage -->
+    <main class="canvas-stage">
+      <canvas id="game-canvas" width="1200" height="700" aria-label="Chameleon Stroboscope Game Canvas"></canvas>
+
+      <!-- UI Overlay mount populated in menu phase -->
+      <div id="overlay-root" class="overlay-root"></div>
+
+      <!-- Transient diegetic notification banner -->
+      <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+    </main>
+
+    <!-- Bottom HUD bar: Pigment, Stroboscope Frequency & Tide Current -->
+    <footer id="hud-bottom" class="hud hud-bottom hidden" aria-label="Abilities and environment">
+      <div class="hud-group pigment-controls">
+        <button type="button" class="pigment-btn pigment-red active" data-pigment="red" title="Red Pigment (1)">
+          <span class="keycap">1</span>
+          <span class="swatch"></span>
+          <span>RED</span>
+        </button>
+        <button type="button" class="pigment-btn pigment-green" data-pigment="green" title="Green Pigment (2)">
+          <span class="keycap">2</span>
+          <span class="swatch"></span>
+          <span>GREEN</span>
+        </button>
+        <button type="button" class="pigment-btn pigment-blue" data-pigment="blue" title="Blue Pigment (3)">
+          <span class="keycap">3</span>
+          <span class="swatch"></span>
+          <span>BLUE</span>
+        </button>
+      </div>
+
+      <div class="hud-group strobe-hud">
+        <div class="meter-block">
+          <div class="meter-header">
+            <span class="hud-label">STROBE FLASH <span class="keycap">SPACE</span></span>
+            <span id="hud-strobe-status" class="meter-status">READY</span>
+          </div>
+          <div class="meter-track strobe-track">
+            <div id="hud-strobe-sync-zone" class="sync-zone"></div>
+            <div id="hud-strobe-fill" class="meter-fill"></div>
+            <div id="hud-strobe-needle" class="freq-needle"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group tide-hud">
+        <div class="meter-block">
+          <div class="meter-header">
+            <span id="hud-tide-label" class="hud-label">FLOOD →</span>
+            <span id="hud-nodes-status" class="meter-status">NODES 0/0</span>
+          </div>
+          <div class="meter-track tide-track">
+            <div id="hud-tide-fill" class="meter-fill tide-fill"></div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Game Scripts (ordered for direct browser & file:// compatibility) -->
+  <script src="js/audio.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/stroboscope.js"></script>
+  <script src="js/gears.js"></script>
+  <script src="js/vines.js"></script>
+  <script src="js/tide.js"></script>
+  <script src="js/predators.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
