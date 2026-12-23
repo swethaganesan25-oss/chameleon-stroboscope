@@ -95,8 +95,79 @@
       this.canopyVines = this._generateCanopyVines();
       this.backgroundCanvas = null;
 
+      this.keys = new Set();
+      this.player = CS.Player ? new CS.Player(120, CS.HEIGHT / 2) : null;
+
+      this._bindInput();
       this.handleResize();
       window.addEventListener("resize", () => this.handleResize());
+    }
+
+    _bindInput() {
+      this._onKeyDown = (e) => {
+        const code = e.code;
+        if (
+          code === "ArrowUp" ||
+          code === "ArrowDown" ||
+          code === "ArrowLeft" ||
+          code === "ArrowRight" ||
+          code === "Space"
+        ) {
+          e.preventDefault();
+        }
+
+        const isRepeat = e.repeat;
+        this.keys.add(code);
+
+        if (isRepeat) return;
+
+        if (code === "Digit1" || code === "Numpad1") {
+          this.onPigmentKey("red");
+        } else if (code === "Digit2" || code === "Numpad2") {
+          this.onPigmentKey("green");
+        } else if (code === "Digit3" || code === "Numpad3") {
+          this.onPigmentKey("blue");
+        } else if (code === "Space") {
+          this.onFlashKey();
+        } else if (code === "KeyP") {
+          this.togglePause();
+        } else if (code === "KeyR") {
+          this.onRestartKey();
+        } else if (code === "Escape") {
+          this.onEscapeKey();
+        }
+      };
+
+      this._onKeyUp = (e) => {
+        this.keys.delete(e.code);
+      };
+
+      this._onBlur = () => {
+        this.keys.clear();
+      };
+
+      window.addEventListener("keydown", this._onKeyDown, { passive: false });
+      window.addEventListener("keyup", this._onKeyUp);
+      window.addEventListener("blur", this._onBlur);
+    }
+
+    getMovementVector() {
+      let mx = 0;
+      let my = 0;
+      if (this.keys.has("ArrowLeft") || this.keys.has("KeyA")) mx -= 1;
+      if (this.keys.has("ArrowRight") || this.keys.has("KeyD")) mx += 1;
+      if (this.keys.has("ArrowUp") || this.keys.has("KeyW")) my -= 1;
+      if (this.keys.has("ArrowDown") || this.keys.has("KeyS")) my += 1;
+      return { x: mx, y: my };
+    }
+
+    onPigmentKey(_color) {}
+    onFlashKey() {}
+    onRestartKey() {}
+    onEscapeKey() {
+      if (this.state === "playing" || this.state === "paused") {
+        this.setState("menu");
+      }
     }
 
     start() {
@@ -158,6 +229,10 @@
 
       if (this.state === "playing") {
         this.levelTime += dt;
+        if (this.player) {
+          const mv = this.getMovementVector();
+          this.player.update(dt, mv.x, mv.y, 0, 0);
+        }
       }
     }
 
@@ -347,6 +422,9 @@
         ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
       }
       this.renderBackground(ctx);
+      if (this.player && this.state === "playing") {
+        this.player.render(ctx, this.elapsed);
+      }
       this.renderAmbientSpores(ctx);
       ctx.restore();
     }
