@@ -409,11 +409,165 @@
         if (this.ui) this.ui.updatePigment(color);
       }
     }
-    onFlashKey() {}
-    onRestartKey() {}
+    onFlashKey() {
+      if (this.state !== "playing" || !this.player || !this.strobe) return;
+      const pulse = this.strobe.trigger(this.player.x, this.player.y, this.player.pigment);
+      if (!pulse) {
+        if (this.audio) this.audio.playMismatch();
+        return;
+      }
+
+      this.player.flashPulse = 1.0;
+      this.player.tongueTimer = 0.14;
+      if (this.audio) this.audio.playStrobeFlash(this.player.pigment, pulse.freqBonus);
+      if (this.particles) {
+        this.particles.emitBurst(this.player.x, this.player.y, pulse.color, 18, 165);
+      }
+
+      // 1. Activate matching stroboscope nodes in range
+      let nodesActivated = 0;
+      for (const node of this.nodes) {
+        if (this.strobe.evaluateNodeActivation(node, pulse)) {
+          const isNew = node.activate();
+          this.strobe.emitNodePulse(node.x, node.y, node.pigment, 160);
+          if (isNew) {
+            nodesActivated += 1;
+            this.addScore(150, "NODE +150", node.x, node.y - 26, "#00f5d4");
+            if (this.audio) this.audio.playNodeActivate();
+            if (this.particles) {
+              this.particles.emitBurst(node.x, node.y, CS.PIGMENTS[node.pigment].bright, 22, 170);
+            }
+          }
+        }
+      }
+
+      // 2. Synchronize rotating gears in range
+      let syncedCount = 0;
+      let mismatchGear = null;
+      let offTimingGear = null;
+
+      for (const gear of this.gears) {
+        const res = this.strobe.evaluateGearSync(gear, pulse);
+        if (res.status === "perfect_sync") {
+          const newlyFrozen = gear.freeze(res.freezeBonus);
+          const chained = this._propagateGearSync(gear, res.freezeBonus);
+          syncedCount += 1 + chained;
+          this.syncCombo += 1;
+          const pts = (newlyFrozen ? 120 : 40) * Math.min(4, this.syncCombo) + chained * 80;
+          const label = pulse.freqBonus ? `PERFECT SYNC +${pts}` : `GEAR LOCK +${pts}`;
+          this.addScore(pts, label, gear.x, gear.y - gear.radius - 16, "#00e676");
+          if (this.audio) this.audio.playGearSync(true);
+          if (this.particles) {
+            this.particles.emitBurst(gear.x, gear.y, "#00f5d4", 20, 150);
+          }
+        } else if (res.status === "near_sync") {
+          gear.freeze(res.freezeBonus);
+          const chained = this._propagateGearSync(gear, res.freezeBonus);
+          syncedCount += 1 + chained;
+          const pts = 70 + chained * 50;
+          this.addScore(pts, `SYNCED +${pts}`, gear.x, gear.y - gear.radius - 16, "#00bbf9");
+          if (this.audio) this.audio.playGearSync(false);
+        } else if (res.status === "off_timing") {
+          gear.slowDown(1.5);
+          offTimingGear = gear;
+          this.syncCombo = 0;
+        } else if (res.status === "wrong_pigment") {
+          gear.triggerMismatch();
+          mismatchGear = res;
+        }
+      }
+
+      // 3. Dazzle nearby camouflage predators with the strobe flash
+      let dazzled = 0;
+      for (const pred of this.predators) {
+        if (!pred.passive && CS.dist(pulse.x, pulse.y, pred.x, pred.y) <= pulse.maxR + 30) {
+          pred.dazzle(3.2);
+          dazzled += 1;
+          this.addScore(60, "DAZZLED +60", pred.x, pred.y - 24, "#00f5d4");
+        }
+      }
+
+      // Contextual HUD toast feedback
+      if (this.ui) {
+        if (syncedCount > 0) {
+          this.ui.showToast(pulse.freqBonus ? "PERFECT STROBE SYNC!" : "GEARS FROZEN AT GAP!", "sync");
+        } else if (nodesActivated > 0) {
+          this.ui.showToast("NODE ACTIVATED — PATH UNLOCKED!", "sync");
+        } else if (dazzled > 0) {
+          this.ui.showToast("PREDATOR DAZZLED!", "sync");
+        } else if (mismatchGear) {
+          this.ui.showToast(`SHIFT TO ${mismatchGear.required.toUpperCase()} PIGMENT!`, "warn");
+          if (this.audio) this.audio.playMismatch();
+        } else if (offTimingGear) {
+          this.ui.showToast("TIMING OFF — GEAR SLOWED", "warn");
+          if (this.audio) this.audio.playMismatch();
+        }
+      }
+    }
+
+    onRestartKey() {
+      if (this.state === "playing" || this.state === "paused" || this.state === "gameOver") {
+        this.restartLevel();
+      }
+    }
+
     onEscapeKey() {
-      if (this.state === "playing" || this.state === "paused") {
-        this.setState("menu");
+      if (this.state === "playing" || this.state === "paused" || this.state === "levelComplete" || this.state === "gameOver" || this.state === "victory") {
+        this.returnToMenu();
+      }
+    }
+
+    returnToMenu() {
+      this.setState("menu");
+      this.keys.clear();
+      if (this.ui) {
+        this.ui.showHUD(false);
+        this.ui.showScreen("menu");
+      }
+    }
+
+    addScore(points, label, x, y, color) {
+      this.levelScore += points;
+      this.score += points;
+      if (this.particles && label) {
+        this.particles.emitText(x, y, label, color || "#00f5d4");
+      }
+      if (this.ui) this.ui.updateScore(this.score);
+    }
+
+    loseLife(reason) {
+      if (!this.player || this.player.invulnTimer > 0) return;
+
+      this.lives -= 1;
+      this.syncCombo = 0;
+      this.screenShake = 1.0;
+
+      if (this.audio) this.audio.playHit();
+      if (this.particles) {
+        this.particles.emitBurst(this.player.x, this.player.y, "#ff3366", 28, 210);
+      }
+      if (this.ui) {
+        this.ui.updateLives(this.lives, this.maxLives);
+        if (reason) this.ui.showToast(reason, "warn");
+      }
+
+      if (this.lives <= 0) {
+        if (this.audio) this.audio.playGameOver();
+        this.setState("gameOver");
+        if (this.ui) {
+          this.ui.showGameOver({
+            score: this.score,
+            level: this.currentLevelIndex + 1,
+            totalLevels: CS.LEVELS.length,
+            reason: reason || "The chromatic jungle overwhelmed your stroboscope sync.",
+          });
+        }
+        return;
+      }
+
+      this.player.respawnAtCheckpoint();
+      for (const pred of this.predators) {
+        pred.awareness = 0;
       }
     }
 
@@ -476,10 +630,126 @@
 
       if (this.state === "playing") {
         this.levelTime += dt;
-        if (this.player) {
-          const mv = this.getMovementVector();
-          this.player.update(dt, mv.x, mv.y, 0, 0);
+
+        // 1. Tide current cycle & ebb/flood reversal
+        if (this.tide) {
+          const reversed = this.tide.update(dt);
+          for (const g of this.gears) {
+            g.setTideDirection(this.tide.direction);
+          }
+          if (reversed) {
+            if (this.audio) this.audio.playTideShift();
+            if (this.ui) this.ui.showToast(`TIDE REVERSED: ${this.tide.getLabel()}`, "info");
+          }
         }
+
+        // 2. Stroboscope controller
+        if (this.strobe) this.strobe.update(dt);
+
+        // 3. Nodes & vine network activation
+        const activeNodeIds = new Set();
+        for (const node of this.nodes) {
+          node.update(dt);
+          if (node.active) activeNodeIds.add(node.id);
+        }
+        const allNodesActive = this.areAllNodesActive();
+        for (const vine of this.vines) {
+          vine.update(dt, this.player ? this.player.pigment : "red", activeNodeIds, allNodesActive);
+        }
+
+        // 4. Rotating gears
+        for (const gear of this.gears) {
+          gear.update(dt);
+        }
+
+        // 5. Player movement with optional tide drift on wet bridges
+        if (this.player) {
+          let driftX = 0;
+          let driftY = 0;
+          if (this.tide && this.tide.enabled) {
+            const onTidalVine = this.vines.some((v) => v.tidal && v.containsPlayer(this.player));
+            if (onTidalVine) {
+              const dv = this.tide.getDriftVector();
+              driftX = dv.x;
+              driftY = dv.y;
+            }
+          }
+
+          const mv = this.getMovementVector();
+          this.player.update(dt, mv.x, mv.y, driftX, driftY);
+
+          // Check solid surface support & gear hazards
+          let onPlatform = false;
+          for (const plat of this.platforms) {
+            if (this.player.isOnPlatform(plat)) {
+              onPlatform = true;
+              if (plat.isCheckpoint && !plat.checkpointReached) {
+                plat.checkpointReached = true;
+                const cx = plat.shape === "circle" ? plat.x : plat.x + plat.w / 2;
+                const cy = plat.shape === "circle" ? plat.y : plat.y + plat.h / 2;
+                this.player.setSpawn(cx, cy);
+                this.addScore(100, "CHECKPOINT", cx, cy - 30, "#00f5d4");
+                if (this.audio) this.audio.playNodeActivate();
+                if (this.ui) this.ui.showToast("CHECKPOINT SAVED", "sync");
+              }
+            }
+          }
+
+          let onVine = false;
+          for (const vine of this.vines) {
+            if (vine.containsPlayer(this.player)) {
+              onVine = true;
+              break;
+            }
+          }
+
+          let onSafeGear = false;
+          let hitGearHazard = false;
+          for (const gear of this.gears) {
+            const res = gear.evaluatePlayer(this.player);
+            if (res === "safe_deck") {
+              onSafeGear = true;
+            } else if (res === "hazard_tooth" || res === "hazard_moving") {
+              hitGearHazard = true;
+              break;
+            }
+          }
+
+          if (hitGearHazard) {
+            this.loseLife("STRUCK BY SPINNING GEAR!");
+          } else if (!onPlatform && !onVine && !onSafeGear) {
+            this.loseLife("FELL INTO CHROMATIC STREAM!");
+          }
+
+          // Check Exit Portal victory condition
+          if (this.exit && this.isExitUnlocked()) {
+            if (CS.dist(this.player.x, this.player.y, this.exit.x, this.exit.y) <= this.exit.radius + 14) {
+              this.completeCurrentLevel();
+            }
+          }
+        }
+
+        // 6. Predator eyes & awareness detection
+        for (const pred of this.predators) {
+          pred.update(dt, this.elapsed);
+          if (this.player) {
+            const struck = pred.evaluateDetection(this.player, dt);
+            if (struck) {
+              this.loseLife("DETECTED BY CAMOUFLAGE PREDATOR!");
+            }
+          }
+        }
+
+        // 7. Particles & live HUD update
+        if (this.particles) this.particles.update(dt);
+        if (this.ui) {
+          this.ui.updateTime(this.levelTime);
+          this.ui.updateStrobeMeter(this.strobe);
+          this.ui.updateTideMeter(this.tide, activeNodeIds.size, this.nodes.length);
+        }
+      } else if (this.tide) {
+        // Gentle ambient stream motion on menu
+        this.tide.scrollOffset += dt * 24;
       }
     }
 
@@ -838,9 +1108,22 @@
         ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
       }
       this.renderBackground(ctx);
-      if (this.player && this.state === "playing") {
-        this.player.render(ctx, this.elapsed);
+      if (this.tide) this.tide.render(ctx, this.elapsed);
+
+      if (this.currentLevel && this.state !== "menu") {
+        this.renderConduits(ctx);
+        for (const vine of this.vines) vine.render(ctx, this.elapsed);
+        for (const plat of this.platforms) CS.renderPlatform(ctx, plat, this.elapsed);
+        this.renderExitPortal(ctx);
+        for (const gear of this.gears) gear.render(ctx, this.elapsed);
+        for (const node of this.nodes) node.render(ctx, this.elapsed);
+        if (this.player) this.player.render(ctx, this.elapsed);
+        for (const pred of this.predators) pred.render(ctx, this.elapsed);
+        if (this.strobe) this.strobe.render(ctx);
+        if (this.particles) this.particles.render(ctx);
+        if (this.state === "playing") this.renderTutorialPrompt(ctx);
       }
+
       this.renderAmbientSpores(ctx);
       ctx.restore();
     }
