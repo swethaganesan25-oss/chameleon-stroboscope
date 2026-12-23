@@ -161,7 +161,17 @@
       return { x: mx, y: my };
     }
 
-    onPigmentKey(_color) {}
+    onPigmentKey(color) {
+      if (this.state !== "playing" || !this.player) return;
+      const changed = this.player.setPigment(color);
+      if (changed) {
+        if (this.audio) this.audio.playPigmentShift(color);
+        if (this.particles) {
+          this.particles.emitBurst(this.player.x, this.player.y, CS.PIGMENTS[color].hex, 14, 120);
+        }
+        if (this.ui) this.ui.updatePigment(color);
+      }
+    }
     onFlashKey() {}
     onRestartKey() {}
     onEscapeKey() {

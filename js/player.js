@@ -24,11 +24,30 @@
       this.angle = 0;
       this.walkCycle = 0;
       this.pigment = "red";
+      this.pigmentCooldown = 0;
+      this.pigmentChanges = 0;
       this.invulnTimer = 0;
       this.flashPulse = 0;
       this.shiftPulse = 0;
       this.tongueTimer = 0;
       this.trail = [];
+    }
+
+    setPigment(color) {
+      if (color !== "red" && color !== "green" && color !== "blue") return false;
+      if (this.pigment === color) return false;
+      if (this.pigmentCooldown > 0) return false;
+      this.pigment = color;
+      this.pigmentCooldown = 0.08;
+      this.shiftPulse = 1.0;
+      this.tongueTimer = 0.16;
+      this.pigmentChanges += 1;
+      return true;
+    }
+
+    matchesPigment(required) {
+      if (!required || required === "neutral" || required === "prism") return true;
+      return this.pigment === required;
     }
 
     reset(x, y, pigment) {
@@ -173,6 +192,7 @@
       this.clampToBounds(CS.WIDTH, CS.HEIGHT, 24);
 
       if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+      if (this.pigmentCooldown > 0) this.pigmentCooldown = Math.max(0, this.pigmentCooldown - dt);
       if (this.flashPulse > 0) this.flashPulse = Math.max(0, this.flashPulse - dt * 2.6);
       if (this.shiftPulse > 0) this.shiftPulse = Math.max(0, this.shiftPulse - dt * 3.0);
       if (this.tongueTimer > 0) this.tongueTimer = Math.max(0, this.tongueTimer - dt);
