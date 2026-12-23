@@ -86,7 +86,95 @@
       }
     }
 
+    evaluateDetection(player, dt) {
+      this.seeingPlayer = false;
+      this.camouflaged = false;
+
+      if (this.passive) {
+        this.visibility = 0.35;
+        this.awareness = 0;
+        return false;
+      }
+
+      if (this.stunTimer > 0 || this.strikeCooldown > 0) {
+        this.awareness = Math.max(0, this.awareness - this.decayRate * 1.4 * dt);
+        this.visibility = 0.95;
+        return false;
+      }
+
+      const dx = player.x - this.x;
+      const dy = player.y - this.y;
+      const d = Math.hypot(dx, dy);
+      const angleToPlayer = Math.atan2(dy, dx);
+      const angleDiff = Math.abs(CS.normalizeAngle(angleToPlayer - this.lookAngle));
+
+      const inCone = d <= this.range && angleDiff <= this.fov * 0.5;
+      this.camouflaged = player.pigment === this.pigment;
+
+      if (inCone && player.invulnTimer <= 0) {
+        this.seeingPlayer = true;
+        this.lookAngle += CS.normalizeAngle(angleToPlayer - this.lookAngle) * Math.min(1, dt * 4);
+        this.visibility = this.camouflaged ? 0.55 : 1.0;
+
+        if (this.camouflaged) {
+          // Matching pigment hides the chameleon from this predator
+          this.awareness = Math.max(0, this.awareness - this.decayRate * 0.7 * dt);
+        } else {
+          const proximityBoost = 1 + (1 - CS.clamp(d / this.range, 0, 1)) * 0.65;
+          this.awareness = Math.min(1, this.awareness + this.awarenessRate * proximityBoost * dt);
+          if (this.awareness >= 1) {
+            this.awareness = 0;
+            this.strikeCooldown = 1.8;
+            return true; // Predator strike!
+          }
+        }
+      } else {
+        this.visibility = CS.lerp(this.visibility, d < this.range * 1.3 ? 0.68 : 0.38, Math.min(1, dt * 4));
+        this.awareness = Math.max(0, this.awareness - this.decayRate * dt);
+      }
+
+      return false;
+    }
+
+    renderSightCone(ctx, elapsed) {
+      if (this.passive) return;
+      const p = CS.PIGMENTS[this.pigment] || CS.PIGMENTS.red;
+
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, this.range, this.lookAngle - this.fov * 0.5, this.lookAngle + this.fov * 0.5);
+      ctx.closePath();
+
+      if (this.stunTimer > 0) {
+        ctx.fillStyle = "rgba(0, 245, 212, 0.04)";
+        ctx.strokeStyle = "rgba(0, 245, 212, 0.25)";
+        ctx.setLineDash([6, 8]);
+      } else if (this.seeingPlayer && !this.camouflaged) {
+        const pulse = 0.16 + 0.08 * Math.sin(elapsed * 14);
+        ctx.fillStyle = `rgba(255, 23, 68, ${pulse + this.awareness * 0.18})`;
+        ctx.strokeStyle = "rgba(255, 51, 102, 0.78)";
+      } else if (this.seeingPlayer && this.camouflaged) {
+        ctx.fillStyle = p.soft;
+        ctx.strokeStyle = "#00f5d4";
+        ctx.setLineDash([5, 5]);
+      } else {
+        ctx.fillStyle = p.soft;
+        ctx.globalAlpha = 0.38;
+        ctx.strokeStyle = p.hex;
+      }
+
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     render(ctx, elapsed) {
+      this.renderSightCone(ctx, elapsed);
+
       const p = CS.PIGMENTS[this.pigment] || CS.PIGMENTS.red;
       const eyeColor = this.stunTimer > 0 ? "#00f5d4" : p.hex;
       const openFactor = this.isBlinking ? 0.1 : 1;
@@ -148,6 +236,25 @@
         }
 
         ctx.restore();
+      }
+
+      // Awareness ring when spotting non-camouflaged player
+      if (this.awareness > 0.04) {
+        ctx.globalAlpha = 0.95;
+        ctx.strokeStyle = this.awareness > 0.65 ? "#ff1744" : "#f15bb5";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.awareness);
+        ctx.stroke();
+      }
+
+      // Stealth badge when player matches predator pigment inside cone
+      if (this.seeingPlayer && this.camouflaged) {
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = "#00f5d4";
+        ctx.font = "700 9px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("CAMO OK", 0, -24);
       }
 
       // Stun stars indicator when dazzled by stroboscope flash
