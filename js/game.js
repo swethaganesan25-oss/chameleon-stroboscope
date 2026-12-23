@@ -75,6 +75,8 @@
    * Core game controller responsible for Canvas lifecycle,
    * responsive DPR scaling, and chromatic jungle rendering.
    */
+  const STORAGE_KEY = "chameleon_stroboscope_save_v1";
+
   class Game {
     constructor(canvas) {
       this.canvas = canvas;
@@ -90,6 +92,22 @@
       this.rafId = null;
       this.running = false;
 
+      this.currentLevelIndex = 0;
+      this.currentLevel = null;
+      this.platforms = [];
+      this.vines = [];
+      this.nodes = [];
+      this.gears = [];
+      this.predators = [];
+      this.exit = null;
+
+      this.score = 0;
+      this.levelScore = 0;
+      this.lives = 3;
+      this.maxLives = 3;
+      this.syncCombo = 0;
+      this.saveData = this._loadSave();
+
       this.screenShake = 0;
       this.ambientSpores = this._generateAmbientSpores(54);
       this.canopyVines = this._generateCanopyVines();
@@ -97,10 +115,229 @@
 
       this.keys = new Set();
       this.player = CS.Player ? new CS.Player(120, CS.HEIGHT / 2) : null;
+      this.strobe = CS.Stroboscope ? new CS.Stroboscope() : null;
+      this.tide = CS.TideSystem ? new CS.TideSystem() : null;
+      this.particles = CS.ParticleSystem ? new CS.ParticleSystem() : null;
+      this.audio = CS.AudioManager ? new CS.AudioManager() : null;
+      this.ui = null;
 
       this._bindInput();
       this.handleResize();
       window.addEventListener("resize", () => this.handleResize());
+    }
+
+    _loadSave() {
+      const defaults = {
+        unlockedLevel: 1,
+        bestScores: { 1: 0, 2: 0, 3: 0 },
+        bestTimes: { 1: null, 2: null, 3: null },
+        highScore: 0,
+        muted: false,
+      };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        return {
+          unlockedLevel: CS.clamp(Number(parsed.unlockedLevel) || 1, 1, 3),
+          bestScores: Object.assign({}, defaults.bestScores, parsed.bestScores),
+          bestTimes: Object.assign({}, defaults.bestTimes, parsed.bestTimes),
+          highScore: Number(parsed.highScore) || 0,
+          muted: Boolean(parsed.muted),
+        };
+      } catch (_err) {
+        return defaults;
+      }
+    }
+
+    _persistSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.saveData));
+      } catch (_err) {
+        // Ignore storage quota / privacy mode failures
+      }
+    }
+
+    loadLevel(index, keepRunTotals) {
+      const safeIdx = CS.clamp(index, 0, CS.LEVELS.length - 1);
+      const data = CS.LEVELS[safeIdx];
+      this.currentLevelIndex = safeIdx;
+      this.currentLevel = data;
+
+      this.platforms = data.platforms.map((p) => Object.assign({}, p, { checkpointReached: false }));
+      this.vines = data.vines.map((v) => new CS.VinePathway(v));
+      this.nodes = data.nodes.map((n) => new CS.StrobeNode(n));
+      this.gears = data.gears.map((g) => new CS.Gear(g));
+      this.predators = data.predators.map((pr) => new CS.PredatorEye(pr));
+      this.exit = Object.assign({}, data.exit);
+
+      this.levelTime = 0;
+      this.levelScore = 0;
+      this.syncCombo = 0;
+      if (!keepRunTotals) {
+        this.score = 0;
+        this.totalTime = 0;
+      }
+      this.lives = this.maxLives;
+
+      if (this.player) {
+        this.player.reset(data.spawn.x, data.spawn.y, data.spawn.pigment || "red");
+      }
+      if (this.strobe) {
+        this.strobe.reset();
+        this.strobe.configure(data.strobe);
+      }
+      if (this.tide) {
+        this.tide.configure(data.tide);
+      }
+      if (this.particles) {
+        this.particles.clear();
+      }
+
+      this.keys.clear();
+      this.setState("playing");
+      if (this.ui) {
+        this.ui.showHUD(true);
+        this.ui.hideAllScreens();
+        this.ui.updateLevelMeta(data, CS.LEVELS.length);
+        this.ui.updatePigment(this.player ? this.player.pigment : "red");
+        this.ui.updateLives(this.lives, this.maxLives);
+        this.ui.updateScore(this.score);
+      }
+    }
+
+    startNextLevel() {
+      if (this.currentLevelIndex < CS.LEVELS.length - 1) {
+        this.loadLevel(this.currentLevelIndex + 1, true);
+      } else {
+        this.setState("victory");
+      }
+    }
+
+    restartLevel() {
+      if (!this.currentLevel) return;
+      this.loadLevel(this.currentLevelIndex, this.currentLevelIndex > 0);
+    }
+
+    areAllNodesActive() {
+      return this.nodes.length === 0 || this.nodes.every((n) => n.active);
+    }
+
+    isExitUnlocked() {
+      if (!this.exit) return false;
+      return !this.exit.requiresAllNodes || this.areAllNodesActive();
+    }
+
+    completeCurrentLevel() {
+      const lvl = this.currentLevel;
+      if (!lvl) return;
+
+      const timeBonus = Math.max(0, Math.round((lvl.parTime - this.levelTime) * 12));
+      const livesBonus = this.lives * 150;
+      const stageBase = 300;
+      const totalStageScore = this.levelScore + stageBase + timeBonus + livesBonus;
+
+      this.score += stageBase + timeBonus + livesBonus;
+      this.totalTime += this.levelTime;
+
+      const prevBest = this.saveData.bestScores[lvl.id] || 0;
+      if (totalStageScore > prevBest) {
+        this.saveData.bestScores[lvl.id] = totalStageScore;
+      }
+      const prevTime = this.saveData.bestTimes[lvl.id];
+      if (prevTime === null || this.levelTime < prevTime) {
+        this.saveData.bestTimes[lvl.id] = Math.round(this.levelTime * 10) / 10;
+      }
+      if (this.score > this.saveData.highScore) {
+        this.saveData.highScore = this.score;
+      }
+      if (lvl.id < 3 && this.saveData.unlockedLevel < lvl.id + 1) {
+        this.saveData.unlockedLevel = lvl.id + 1;
+      }
+      this._persistSave();
+
+      if (this.audio) this.audio.playLevelComplete();
+      if (this.particles && this.exit) {
+        this.particles.emitBurst(this.exit.x, this.exit.y, "#00f5d4", 36, 200);
+        this.particles.emitBurst(this.exit.x, this.exit.y, "#f15bb5", 24, 160);
+      }
+
+      if (this.currentLevelIndex === CS.LEVELS.length - 1) {
+        if (this.audio) this.audio.playVictory();
+        this.setState("victory");
+        if (this.ui) {
+          this.ui.showVictory({
+            score: this.score,
+            time: this.totalTime,
+            best: this.saveData.highScore,
+          });
+        }
+      } else {
+        this.setState("levelComplete");
+        if (this.ui) {
+          this.ui.showLevelComplete({
+            levelName: lvl.name,
+            stageScore: totalStageScore,
+            time: this.levelTime,
+            timeBonus,
+            best: this.saveData.bestScores[lvl.id],
+          });
+        }
+      }
+    }
+
+    renderExitPortal(ctx) {
+      if (!this.exit) return;
+      const unlocked = this.isExitUnlocked();
+      const { x, y, radius } = this.exit;
+      const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 4.2);
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Outer portal vortex
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, radius + 16);
+      if (unlocked) {
+        glow.addColorStop(0, "rgba(255, 255, 255, 0.9)");
+        glow.addColorStop(0.35, "rgba(0, 245, 212, 0.7)");
+        glow.addColorStop(0.7, "rgba(241, 91, 181, 0.35)");
+        glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      } else {
+        glow.addColorStop(0, "rgba(123, 44, 191, 0.45)");
+        glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      }
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating concentric rings
+      ctx.rotate(this.elapsed * (unlocked ? 1.8 : 0.4));
+      ctx.strokeStyle = unlocked ? "#00f5d4" : "#9b5de5";
+      ctx.lineWidth = unlocked ? 3.2 : 2;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.rotate(-this.elapsed * (unlocked ? 3.1 : 0.7));
+      ctx.strokeStyle = unlocked ? "#f15bb5" : "#ff3366";
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.68, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.restore();
+
+      ctx.save();
+      ctx.font = "800 10px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = unlocked ? "#ffffff" : "#f5d0fe";
+      ctx.globalAlpha = 0.75 + pulse * 0.25;
+      ctx.fillText(unlocked ? "EXIT OPEN" : "SEALED", x, y + radius + 18);
+      ctx.restore();
     }
 
     _bindInput() {
