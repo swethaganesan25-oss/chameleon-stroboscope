@@ -1,0 +1,2 @@
+# Audio Assets
+# Runtime sound effects are synthesized procedurally via the Web Audio API in js/audio.js.
