@@ -201,7 +201,7 @@
       platforms: [
         { id: "l2_start", shape: "rect", x: 32, y: 430, w: 146, h: 150, accent: "#00f5d4", label: "START" },
         { id: "l2_a", shape: "rect", x: 252, y: 428, w: 146, h: 154, accent: "#ff3366", label: "RED NODE" },
-        { id: "l2_b", shape: "rect", x: 252, y: 82, w: 166, h: 126, accent: "#00bbf9", label: "BLUE NODE" },
+        { id: "l2_b", shape: "rect", x: 252, y: 82, w: 166, h: 126, accent: "#00bbf9", label: "" },
         { id: "l2_c", shape: "rect", x: 640, y: 82, w: 148, h: 134, accent: "#00f5d4", isCheckpoint: true, label: "CHECKPOINT" },
         { id: "l2_d", shape: "rect", x: 640, y: 440, w: 152, h: 150, accent: "#00e676", label: "GREEN NODE" },
         { id: "l2_exit", shape: "rect", x: 1018, y: 434, w: 148, h: 160, accent: "#f15bb5", label: "EXIT PORTAL" },
@@ -229,7 +229,7 @@
         {
           id: "l2_n2",
           x: 335,
-          y: 120,
+          y: 142,
           radius: 20,
           pigment: "blue",
           linkedVineIds: ["l2_v3"],
@@ -240,7 +240,7 @@
         {
           id: "l2_n3",
           x: 716,
-          y: 556,
+          y: 512,
           radius: 20,
           pigment: "green",
           linkedVineIds: ["l2_v5"],
@@ -390,11 +390,11 @@
       platforms: [
         { id: "l3_start", shape: "rect", x: 28, y: 282, w: 134, h: 136, accent: "#00f5d4", label: "START" },
         { id: "l3_w", shape: "rect", x: 288, y: 276, w: 132, h: 148, accent: "#00bbf9", label: "HUB WEST" },
-        { id: "l3_tn", shape: "rect", x: 290, y: 82, w: 128, h: 122, accent: "#00e676", label: "GREEN KEY" },
+        { id: "l3_tn", shape: "rect", x: 290, y: 82, w: 138, h: 122, accent: "#00e676", label: "GREEN KEY" },
         { id: "l3_cn", shape: "rect", x: 544, y: 78, w: 136, h: 128, accent: "#00f5d4", isCheckpoint: true, label: "CHECKPOINT" },
-        { id: "l3_bs", shape: "rect", x: 290, y: 496, w: 128, h: 122, accent: "#ff3366", label: "RED KEY" },
+        { id: "l3_bs", shape: "rect", x: 290, y: 496, w: 138, h: 122, accent: "#ff3366", label: "RED KEY" },
         { id: "l3_cs", shape: "rect", x: 544, y: 494, w: 136, h: 128, accent: "#00bbf9", label: "BLUE KEY" },
-        { id: "l3_core", shape: "rect", x: 544, y: 276, w: 136, h: 148, accent: "#a855f7", label: "CORE" },
+        { id: "l3_core", shape: "rect", x: 544, y: 276, w: 144, h: 148, accent: "#a855f7", label: "CORE" },
         { id: "l3_er", shape: "rect", x: 804, y: 278, w: 114, h: 144, accent: "#f15bb5", label: "RELAY" },
         { id: "l3_exit", shape: "rect", x: 1040, y: 272, w: 132, h: 156, accent: "#00f5d4", label: "ESCAPE" },
       ],
@@ -432,7 +432,7 @@
         {
           id: "l3_n3",
           x: 354,
-          y: 582,
+          y: 545,
           radius: 19,
           pigment: "red",
           linkedVineIds: [],
@@ -443,7 +443,7 @@
         {
           id: "l3_n4",
           x: 612,
-          y: 582,
+          y: 545,
           radius: 19,
           pigment: "blue",
           linkedVineIds: ["l3_vds"],

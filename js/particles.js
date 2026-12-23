@@ -78,15 +78,19 @@
       ctx.save();
       for (const p of this.particles) {
         const alpha = Math.max(0, p.life / p.maxLife);
-        ctx.globalAlpha = alpha;
+        const rad = p.r * (0.4 + 0.6 * alpha);
         ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 8;
+        // Outer halo circle replaces costly per-particle shadowBlur
+        ctx.globalAlpha = alpha * 0.28;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * (0.4 + 0.6 * alpha), 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, rad * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.shadowBlur = 0;
 
       ctx.font = "800 13px Consolas, monospace";
       ctx.textAlign = "center";

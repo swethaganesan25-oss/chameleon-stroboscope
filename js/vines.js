@@ -111,16 +111,16 @@
         ctx.globalAlpha = 0.14;
         ctx.fillRect(0, -hw + 4, len, this.width - 8);
 
-        // Lock or color hint label centered on bridge
-        ctx.globalAlpha = 0.85;
+        // Concise lock or pigment hint centered on bridge
+        ctx.globalAlpha = 0.92;
         ctx.fillStyle = p.bright;
-        ctx.font = "700 10px Consolas, monospace";
+        ctx.font = "800 10px Consolas, monospace";
         ctx.textAlign = "center";
         const tag = this.requiresAllNodes
-          ? "SYNC ALL NODES"
+          ? "ALL NODES"
           : this.requiresNodeId
-          ? "NODE LOCKED"
-          : `SHIFT ${p.name}`;
+          ? "LOCKED"
+          : p.name;
         ctx.fillText(tag, len / 2, 4);
       }
 

@@ -103,6 +103,10 @@
 
       this.score = 0;
       this.levelScore = 0;
+      this.levelStartScore = 0;
+      this.levelStartTime = 0;
+      this.offGroundTimer = 0;
+      this.tutorialWidthCache = {};
       this.lives = 3;
       this.maxLives = 3;
       this.syncCombo = 0;
@@ -174,10 +178,13 @@
       this.levelTime = 0;
       this.levelScore = 0;
       this.syncCombo = 0;
+      this.offGroundTimer = 0;
       if (!keepRunTotals) {
         this.score = 0;
         this.totalTime = 0;
       }
+      this.levelStartScore = this.score;
+      this.levelStartTime = this.totalTime;
       this.lives = this.maxLives;
 
       if (this.player) {
@@ -216,6 +223,9 @@
 
     restartLevel() {
       if (!this.currentLevel) return;
+      // Restore pre-level run totals so retrying cannot inflate score or time
+      this.score = this.levelStartScore;
+      this.totalTime = this.levelStartTime;
       this.loadLevel(this.currentLevelIndex, this.currentLevelIndex > 0);
     }
 
@@ -336,7 +346,9 @@
       ctx.textAlign = "center";
       ctx.fillStyle = unlocked ? "#ffffff" : "#f5d0fe";
       ctx.globalAlpha = 0.75 + pulse * 0.25;
-      ctx.fillText(unlocked ? "EXIT OPEN" : "SEALED", x, y + radius + 18);
+      const activeCount = this.nodes.filter((n) => n.active).length;
+      const label = unlocked ? "EXIT OPEN" : `SEALED ${activeCount}/${this.nodes.length}`;
+      ctx.fillText(label, x, y + radius + 18);
       ctx.restore();
     }
 
@@ -719,9 +731,17 @@
           }
 
           if (hitGearHazard) {
+            this.offGroundTimer = 0;
             this.loseLife("STRUCK BY SPINNING GEAR!");
           } else if (!onPlatform && !onVine && !onSafeGear) {
-            this.loseLife("FELL INTO CHROMATIC STREAM!");
+            // Brief coyote grace prevents unfair instant falls when grazing corners
+            this.offGroundTimer += dt;
+            if (this.offGroundTimer >= 0.14) {
+              this.offGroundTimer = 0;
+              this.loseLife("FELL INTO CHROMATIC STREAM!");
+            }
+          } else {
+            this.offGroundTimer = 0;
           }
 
           // Check Exit Portal victory condition
@@ -807,6 +827,10 @@
       this.canvas.height = Math.round(CS.HEIGHT * this.dpr);
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       this.scale = displayW / CS.WIDTH;
+      // Redraw immediately so resizing while paused/idle never clears the frame
+      if (this.backgroundCanvas) {
+        this.render();
+      }
     }
 
     _buildStaticBackground() {
@@ -1064,12 +1088,14 @@
         ctx.restore();
       }
 
-      // Top-center diegetic tutorial pill
+      // Top-center diegetic tutorial pill (width cached per step for smooth 60fps)
       ctx.save();
-      ctx.font = "800 13px 'Trebuchet MS', sans-serif";
+      ctx.font = "700 12px 'Trebuchet MS', sans-serif";
       const label = step.text;
-      const metrics = ctx.measureText(label);
-      const pillW = Math.min(CS.WIDTH - 80, metrics.width + 110);
+      if (!this.tutorialWidthCache[step.id]) {
+        this.tutorialWidthCache[step.id] = ctx.measureText(label).width;
+      }
+      const pillW = Math.min(CS.WIDTH - 80, this.tutorialWidthCache[step.id] + 114);
       const pillX = (CS.WIDTH - pillW) / 2;
       const pillY = 26;
 
