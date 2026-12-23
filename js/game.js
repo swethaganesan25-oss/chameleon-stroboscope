@@ -604,9 +604,12 @@
     togglePause() {
       if (this.state === "playing") {
         this.setState("paused");
+        this.keys.clear();
+        if (this.ui) this.ui.showScreen("pause");
       } else if (this.state === "paused") {
         this.setState("playing");
         this.lastTimestamp = performance.now();
+        if (this.ui) this.ui.hideAllScreens();
       }
     }
 
