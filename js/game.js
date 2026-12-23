@@ -450,6 +450,88 @@
       return null;
     }
 
+    _propagateGearSync(sourceGear, freezeMult) {
+      if (!sourceGear || !sourceGear.linkedGearIds || !sourceGear.linkedGearIds.length) return 0;
+      let chained = 0;
+      for (const linkedId of sourceGear.linkedGearIds) {
+        const target = this.gears.find((g) => g.id === linkedId);
+        if (target && !target.frozen) {
+          target.freeze(freezeMult * 0.9);
+          chained += 1;
+          if (this.strobe) {
+            this.strobe.emitNodePulse(target.x, target.y, target.pigment, target.radius + 70);
+          }
+          if (this.particles) {
+            this.particles.emitBurst(target.x, target.y, "#00f5d4", 12, 110);
+          }
+        }
+      }
+      return chained;
+    }
+
+    renderConduits(ctx) {
+      ctx.save();
+      const dashOffset = -(this.elapsed * 42);
+
+      // Node -> Gear and Node -> Vine conduits
+      for (const node of this.nodes) {
+        const p = CS.PIGMENTS[node.pigment] || CS.PIGMENTS.neutral;
+
+        for (const gid of node.linkedGearIds || []) {
+          const g = this.gears.find((gr) => gr.id === gid);
+          if (!g) continue;
+          ctx.strokeStyle = node.active ? p.bright : p.hex;
+          ctx.globalAlpha = node.active ? 0.52 : 0.16;
+          ctx.lineWidth = node.active ? 2.6 : 1.6;
+          ctx.setLineDash([7, 7]);
+          ctx.lineDashOffset = dashOffset;
+          ctx.beginPath();
+          ctx.moveTo(node.x, node.y);
+          ctx.lineTo(g.x, g.y);
+          ctx.stroke();
+        }
+
+        for (const vid of node.linkedVineIds || []) {
+          const v = this.vines.find((vn) => vn.id === vid);
+          if (!v) continue;
+          ctx.strokeStyle = node.active ? p.bright : p.hex;
+          ctx.globalAlpha = node.active ? 0.45 : 0.16;
+          ctx.lineWidth = node.active ? 2.2 : 1.4;
+          ctx.setLineDash([5, 7]);
+          ctx.lineDashOffset = dashOffset;
+          ctx.beginPath();
+          ctx.moveTo(node.x, node.y);
+          ctx.lineTo((v.x1 + v.x2) / 2, (v.y1 + v.y2) / 2);
+          ctx.stroke();
+        }
+      }
+
+      // Interconnected Gear <-> Gear sync beams
+      const drawn = new Set();
+      for (const g of this.gears) {
+        for (const lid of g.linkedGearIds || []) {
+          const pairKey = [g.id, lid].sort().join(":");
+          if (drawn.has(pairKey)) continue;
+          drawn.add(pairKey);
+          const other = this.gears.find((gr) => gr.id === lid);
+          if (!other) continue;
+          const bothFrozen = g.frozen && other.frozen;
+          ctx.strokeStyle = bothFrozen ? "#00f5d4" : "#f15bb5";
+          ctx.globalAlpha = bothFrozen ? 0.85 : 0.34;
+          ctx.lineWidth = bothFrozen ? 3.5 : 2.2;
+          ctx.setLineDash([10, 6]);
+          ctx.lineDashOffset = dashOffset * 1.4;
+          ctx.beginPath();
+          ctx.moveTo(g.x, g.y);
+          ctx.lineTo(other.x, other.y);
+          ctx.stroke();
+        }
+      }
+
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     renderTutorialPrompt(ctx) {
       const step = this._getActiveTutorialStep();
       if (!step) return;
