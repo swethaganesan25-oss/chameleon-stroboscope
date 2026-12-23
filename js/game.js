@@ -424,6 +424,93 @@
       ctx.restore();
     }
 
+    _getActiveTutorialStep() {
+      if (!this.currentLevel || !this.currentLevel.tutorialSteps || !this.currentLevel.tutorialSteps.length) {
+        return null;
+      }
+      for (const step of this.currentLevel.tutorialSteps) {
+        if (step.condition === "moveRight" && this.player.x < step.minX) return step;
+        if (step.condition === "pigment" && this.player.pigment !== step.pigment && this.player.x < 460) {
+          const n = this.nodes.find((nd) => nd.id === "n1");
+          if (!n || !n.active) return step;
+        }
+        if (step.condition === "nodeActive") {
+          const n = this.nodes.find((nd) => nd.id === step.nodeId);
+          if (n && !n.active) return step;
+        }
+        if (step.condition === "gearFrozenOrPassed") {
+          const g = this.gears.find((gr) => gr.id === step.gearId);
+          if (this.player.x < step.passX && g && !g.frozen) return step;
+        }
+        if (step.condition === "pigmentOrPassed") {
+          if (this.player.x < step.passX && this.player.pigment !== step.pigment) return step;
+        }
+        if (step.condition === "always") return step;
+      }
+      return null;
+    }
+
+    renderTutorialPrompt(ctx) {
+      const step = this._getActiveTutorialStep();
+      if (!step) return;
+
+      // Floating directional marker above target
+      if (step.target) {
+        const bob = Math.sin(this.elapsed * 5.2) * 7;
+        const tx = step.target.x;
+        const ty = step.target.y - 68 + bob;
+        ctx.save();
+        ctx.fillStyle = step.color || "#00f5d4";
+        ctx.shadowColor = step.color || "#00f5d4";
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty + 14);
+        ctx.lineTo(tx - 10, ty - 2);
+        ctx.lineTo(tx + 10, ty - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Top-center diegetic tutorial pill
+      ctx.save();
+      ctx.font = "800 13px 'Trebuchet MS', sans-serif";
+      const label = step.text;
+      const metrics = ctx.measureText(label);
+      const pillW = Math.min(CS.WIDTH - 80, metrics.width + 110);
+      const pillX = (CS.WIDTH - pillW) / 2;
+      const pillY = 26;
+
+      ctx.fillStyle = "rgba(4, 21, 16, 0.88)";
+      ctx.strokeStyle = step.color || "#00f5d4";
+      ctx.lineWidth = 2;
+      ctx.shadowColor = step.color || "#00f5d4";
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, 38, 19);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Key badge on left
+      ctx.fillStyle = step.color || "#00f5d4";
+      ctx.beginPath();
+      ctx.roundRect(pillX + 10, pillY + 7, 74, 24, 12);
+      ctx.fill();
+
+      ctx.fillStyle = "#03120e";
+      ctx.font = "800 10px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(step.keyHint || "TIP", pillX + 47, pillY + 19);
+
+      ctx.fillStyle = "#ecfdf5";
+      ctx.font = "700 12px 'Trebuchet MS', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(label, pillX + 96, pillY + 19);
+      ctx.restore();
+    }
+
     render() {
       const ctx = this.ctx;
       ctx.save();
