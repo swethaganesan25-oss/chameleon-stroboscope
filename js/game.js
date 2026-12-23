@@ -1,0 +1,296 @@
+/* =========================================================
+   CHAMELEON STROBOSCOPE — Core Game Engine & Canvas Renderer
+   ========================================================= */
+
+(function () {
+  "use strict";
+
+  const CS = (window.CS = window.CS || {});
+
+  CS.WIDTH = 1200;
+  CS.HEIGHT = 700;
+
+  CS.PIGMENTS = {
+    red: {
+      name: "RED",
+      hex: "#ff3366",
+      bright: "#ff6b8f",
+      dark: "#6a0f2c",
+      glow: "rgba(255, 51, 102, 0.55)",
+      soft: "rgba(255, 51, 102, 0.18)",
+    },
+    green: {
+      name: "GREEN",
+      hex: "#00e676",
+      bright: "#69f0ae",
+      dark: "#085432",
+      glow: "rgba(0, 230, 118, 0.55)",
+      soft: "rgba(0, 230, 118, 0.18)",
+    },
+    blue: {
+      name: "BLUE",
+      hex: "#00bbf9",
+      bright: "#67e8f9",
+      dark: "#094263",
+      glow: "rgba(0, 187, 249, 0.55)",
+      soft: "rgba(0, 187, 249, 0.18)",
+    },
+    neutral: {
+      name: "PRISM",
+      hex: "#00f5d4",
+      bright: "#a7f3d0",
+      dark: "#0b3b2f",
+      glow: "rgba(0, 245, 212, 0.45)",
+      soft: "rgba(0, 245, 212, 0.15)",
+    },
+  };
+
+  CS.clamp = function clamp(val, min, max) {
+    return val < min ? min : val > max ? max : val;
+  };
+
+  CS.lerp = function lerp(a, b, t) {
+    return a + (b - a) * t;
+  };
+
+  CS.dist = function dist(ax, ay, bx, by) {
+    return Math.hypot(bx - ax, by - ay);
+  };
+
+  CS.normalizeAngle = function normalizeAngle(angle) {
+    let a = angle % (Math.PI * 2);
+    if (a < -Math.PI) a += Math.PI * 2;
+    if (a > Math.PI) a -= Math.PI * 2;
+    return a;
+  };
+
+  CS.formatTime = function formatTime(seconds) {
+    const s = Math.max(0, Math.floor(seconds));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+  };
+
+  /**
+   * Core game controller responsible for Canvas lifecycle,
+   * responsive DPR scaling, and chromatic jungle rendering.
+   */
+  class Game {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext("2d");
+      this.dpr = 1;
+      this.scale = 1;
+
+      this.elapsed = 0;
+      this.screenShake = 0;
+      this.ambientSpores = this._generateAmbientSpores(54);
+      this.canopyVines = this._generateCanopyVines();
+      this.backgroundCanvas = null;
+
+      this.handleResize();
+      window.addEventListener("resize", () => this.handleResize());
+    }
+
+    _generateAmbientSpores(count) {
+      const colors = ["#00f5d4", "#00bbf9", "#f15bb5", "#7b2cbf", "#00e676", "#ff3366"];
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        list.push({
+          x: Math.random() * CS.WIDTH,
+          y: Math.random() * CS.HEIGHT,
+          r: 1.4 + Math.random() * 2.8,
+          vx: (Math.random() - 0.5) * 18,
+          vy: -8 - Math.random() * 16,
+          phase: Math.random() * Math.PI * 2,
+          color: colors[i % colors.length],
+        });
+      }
+      return list;
+    }
+
+    _generateCanopyVines() {
+      const vines = [];
+      for (let i = 0; i < 14; i++) {
+        vines.push({
+          x: (i / 13) * CS.WIDTH + (Math.random() - 0.5) * 40,
+          len: 70 + Math.random() * 120,
+          sway: Math.random() * Math.PI * 2,
+          amp: 6 + Math.random() * 10,
+          color: i % 3 === 0 ? "#00f5d4" : i % 3 === 1 ? "#f15bb5" : "#00bbf9",
+        });
+      }
+      return vines;
+    }
+
+    handleResize() {
+      const parent = this.canvas.parentElement;
+      const rect = parent ? parent.getBoundingClientRect() : { width: CS.WIDTH, height: CS.HEIGHT };
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetAspect = CS.WIDTH / CS.HEIGHT;
+      let displayW = rect.width;
+      let displayH = rect.height;
+
+      if (displayW / displayH > targetAspect) {
+        displayW = displayH * targetAspect;
+      } else {
+        displayH = displayW / targetAspect;
+      }
+
+      this.canvas.style.width = Math.max(240, Math.floor(displayW)) + "px";
+      this.canvas.style.height = Math.max(140, Math.floor(displayH)) + "px";
+      this.canvas.width = Math.round(CS.WIDTH * this.dpr);
+      this.canvas.height = Math.round(CS.HEIGHT * this.dpr);
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.scale = displayW / CS.WIDTH;
+    }
+
+    _buildStaticBackground() {
+      const off = document.createElement("canvas");
+      off.width = CS.WIDTH;
+      off.height = CS.HEIGHT;
+      const octx = off.getContext("2d");
+
+      // Deep emerald jungle base gradient
+      const bg = octx.createRadialGradient(
+        CS.WIDTH * 0.5, CS.HEIGHT * 0.48, 80,
+        CS.WIDTH * 0.5, CS.HEIGHT * 0.5, CS.WIDTH * 0.72
+      );
+      bg.addColorStop(0, "#0b3628");
+      bg.addColorStop(0.5, "#062119");
+      bg.addColorStop(1, "#020e0a");
+      octx.fillStyle = bg;
+      octx.fillRect(0, 0, CS.WIDTH, CS.HEIGHT);
+
+      // Subtle atmospheric chromatic nebula pockets
+      const pockets = [
+        { x: 180, y: 120, r: 260, c: "rgba(123, 44, 191, 0.16)" },
+        { x: 1020, y: 140, r: 280, c: "rgba(0, 187, 249, 0.12)" },
+        { x: 600, y: 580, r: 340, c: "rgba(241, 91, 181, 0.10)" },
+        { x: 240, y: 560, r: 240, c: "rgba(0, 230, 118, 0.10)" },
+        { x: 960, y: 540, r: 250, c: "rgba(255, 51, 102, 0.08)" },
+      ];
+      for (const p of pockets) {
+        const g = octx.createRadialGradient(p.x, p.y, 10, p.x, p.y, p.r);
+        g.addColorStop(0, p.c);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        octx.fillStyle = g;
+        octx.fillRect(0, 0, CS.WIDTH, CS.HEIGHT);
+      }
+
+      // Faint hexagonal bioluminescent floor grid
+      octx.save();
+      octx.strokeStyle = "rgba(0, 245, 212, 0.045)";
+      octx.lineWidth = 1;
+      for (let x = 0; x <= CS.WIDTH; x += 60) {
+        octx.beginPath();
+        octx.moveTo(x, 0);
+        octx.lineTo(x, CS.HEIGHT);
+        octx.stroke();
+      }
+      for (let y = 0; y <= CS.HEIGHT; y += 60) {
+        octx.beginPath();
+        octx.moveTo(0, y);
+        octx.lineTo(CS.WIDTH, y);
+        octx.stroke();
+      }
+      octx.restore();
+
+      // Perimeter jungle fern silhouettes
+      octx.fillStyle = "rgba(2, 16, 12, 0.85)";
+      for (let i = 0; i < 20; i++) {
+        const x = (i / 19) * CS.WIDTH;
+        const r = 42 + (i % 3) * 16;
+        octx.beginPath();
+        octx.arc(x, -8, r, 0, Math.PI * 2);
+        octx.fill();
+        octx.beginPath();
+        octx.arc(x, CS.HEIGHT + 12, r * 0.9, 0, Math.PI * 2);
+        octx.fill();
+      }
+      for (let i = 0; i < 12; i++) {
+        const y = (i / 11) * CS.HEIGHT;
+        const r = 36 + (i % 2) * 18;
+        octx.beginPath();
+        octx.arc(-10, y, r, 0, Math.PI * 2);
+        octx.fill();
+        octx.beginPath();
+        octx.arc(CS.WIDTH + 10, y, r, 0, Math.PI * 2);
+        octx.fill();
+      }
+
+      // Vignette
+      const vig = octx.createRadialGradient(
+        CS.WIDTH / 2, CS.HEIGHT / 2, CS.HEIGHT * 0.34,
+        CS.WIDTH / 2, CS.HEIGHT / 2, CS.WIDTH * 0.68
+      );
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, "rgba(1, 8, 6, 0.58)");
+      octx.fillStyle = vig;
+      octx.fillRect(0, 0, CS.WIDTH, CS.HEIGHT);
+
+      this.backgroundCanvas = off;
+    }
+
+    renderBackground(ctx) {
+      if (!this.backgroundCanvas) this._buildStaticBackground();
+      ctx.drawImage(this.backgroundCanvas, 0, 0);
+
+      // Gentle swaying top canopy glow vines
+      ctx.save();
+      for (const v of this.canopyVines) {
+        const swayX = Math.sin(this.elapsed * 1.1 + v.sway) * v.amp;
+        ctx.strokeStyle = v.color;
+        ctx.globalAlpha = 0.2;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(v.x, 0);
+        ctx.quadraticCurveTo(v.x + swayX * 0.6, v.len * 0.55, v.x + swayX, v.len);
+        ctx.stroke();
+
+        ctx.fillStyle = v.color;
+        ctx.globalAlpha = 0.45 + 0.2 * Math.sin(this.elapsed * 2.5 + v.sway);
+        ctx.beginPath();
+        ctx.arc(v.x + swayX, v.len, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    renderAmbientSpores(ctx, dt) {
+      ctx.save();
+      for (const s of this.ambientSpores) {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        if (s.y < -12) {
+          s.y = CS.HEIGHT + 12;
+          s.x = Math.random() * CS.WIDTH;
+        }
+        if (s.x < -12) s.x = CS.WIDTH + 12;
+        if (s.x > CS.WIDTH + 12) s.x = -12;
+
+        const alpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(this.elapsed * 2.2 + s.phase));
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    render(dt) {
+      const ctx = this.ctx;
+      ctx.save();
+      if (this.screenShake > 0) {
+        const mag = this.screenShake * 8;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+      this.renderBackground(ctx);
+      this.renderAmbientSpores(ctx, dt || 0.016);
+      ctx.restore();
+    }
+  }
+
+  CS.Game = Game;
+})();
