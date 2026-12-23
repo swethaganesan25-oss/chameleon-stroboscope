@@ -54,6 +54,77 @@
       this.spawnY = y;
     }
 
+    clampToBounds(width, height, margin) {
+      const m = margin !== undefined ? margin : this.radius;
+      const minX = m;
+      const maxX = width - m;
+      const minY = m;
+      const maxY = height - m;
+
+      if (this.x < minX) {
+        this.x = minX;
+        if (this.vx < 0) this.vx = 0;
+      } else if (this.x > maxX) {
+        this.x = maxX;
+        if (this.vx > 0) this.vx = 0;
+      }
+
+      if (this.y < minY) {
+        this.y = minY;
+        if (this.vy < 0) this.vy = 0;
+      } else if (this.y > maxY) {
+        this.y = maxY;
+        if (this.vy > 0) this.vy = 0;
+      }
+    }
+
+    /**
+     * Checks circle-vs-rounded-rect or circle-vs-circle overlap for island platforms.
+     */
+    isOnPlatform(platform) {
+      if (platform.shape === "circle") {
+        return CS.dist(this.x, this.y, platform.x, platform.y) <= platform.r + 4;
+      }
+      const rx = platform.x;
+      const ry = platform.y;
+      const rw = platform.w;
+      const rh = platform.h;
+      const closestX = CS.clamp(this.x, rx, rx + rw);
+      const closestY = CS.clamp(this.y, ry, ry + rh);
+      return CS.dist(this.x, this.y, closestX, closestY) <= 6;
+    }
+
+    /**
+     * Returns true if the player's center is within a capsule bridge segment.
+     */
+    isOnSegment(x1, y1, x2, y2, halfWidth) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 0.001) return CS.dist(this.x, this.y, x1, y1) <= halfWidth;
+      const t = CS.clamp(((this.x - x1) * dx + (this.y - y1) * dy) / lenSq, 0, 1);
+      const px = x1 + dx * t;
+      const py = y1 + dy * t;
+      return CS.dist(this.x, this.y, px, py) <= halfWidth;
+    }
+
+    /**
+     * Resolves circular solid obstacle collision (pillars / node pedestals).
+     */
+    pushOutOfCircle(cx, cy, obstacleRadius) {
+      const minDist = this.radius + obstacleRadius;
+      const dx = this.x - cx;
+      const dy = this.y - cy;
+      const d = Math.hypot(dx, dy);
+      if (d < minDist && d > 0.0001) {
+        const push = minDist - d;
+        this.x += (dx / d) * push;
+        this.y += (dy / d) * push;
+        return true;
+      }
+      return false;
+    }
+
     respawnAtCheckpoint() {
       this.x = this.spawnX;
       this.y = this.spawnY;
@@ -98,6 +169,8 @@
 
       this.x += (this.vx + evx) * dt;
       this.y += (this.vy + evy) * dt;
+
+      this.clampToBounds(CS.WIDTH, CS.HEIGHT, 24);
 
       if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
       if (this.flashPulse > 0) this.flashPulse = Math.max(0, this.flashPulse - dt * 2.6);
