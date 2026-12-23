@@ -62,8 +62,43 @@
     }
 
     update(dt) {
+      let reversed = false;
+      if (this.enabled && this.interval > 0) {
+        this.timer += dt;
+        const remaining = this.interval - this.timer;
+        this.warningActive = remaining <= 2.2 && remaining > 0;
+        if (this.timer >= this.interval) {
+          this.timer -= this.interval;
+          this.reverse();
+          reversed = true;
+        }
+      } else {
+        this.warningActive = false;
+      }
+
       const flowSpeed = this.enabled ? 68 + this.strength * 0.7 : 26;
       this.scrollOffset += dt * flowSpeed * this.direction;
+      return reversed;
+    }
+
+    reverse() {
+      this.state = this.state === "flood" ? "ebb" : "flood";
+      this.direction = this.state === "flood" ? 1 : -1;
+      this.warningActive = false;
+      return this.state;
+    }
+
+    getRemainingSeconds() {
+      if (!this.enabled || this.interval <= 0) return 0;
+      return Math.max(0, this.interval - this.timer);
+    }
+
+    getLabel() {
+      if (!this.enabled) return "CALM STREAM";
+      if (this.axis === "horizontal") {
+        return this.direction >= 0 ? "FLOOD →" : "← EBB";
+      }
+      return this.direction >= 0 ? "FLOOD ↓" : "↑ EBB";
     }
 
     render(ctx, elapsed) {
