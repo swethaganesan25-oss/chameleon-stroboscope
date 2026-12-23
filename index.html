@@ -46,8 +46,186 @@
     <main class="canvas-stage">
       <canvas id="game-canvas" width="1200" height="700" aria-label="Chameleon Stroboscope Game Canvas"></canvas>
 
-      <!-- UI Overlay mount populated in menu phase -->
-      <div id="overlay-root" class="overlay-root"></div>
+      <!-- UI Overlay Screens -->
+      <div id="overlay-root" class="overlay-root">
+        <!-- Main Menu -->
+        <section id="screen-menu" class="menu-screen active" aria-label="Main Menu">
+          <div class="menu-card hero-card">
+            <img src="assets/images/chameleon-emblem.svg" alt="Chameleon Stroboscope Emblem" class="hero-emblem" />
+            <p class="hero-kicker">FLASH-DRIVEN CHROMATIC PUZZLE</p>
+            <h1 class="game-title">CHAMELEON<br /><span>STROBOSCOPE</span></h1>
+            <p class="game-subtitle">
+              Shift RGB pigments, flash stroboscope vine networks, and freeze spinning gears at safe boarding gaps before the camouflage predators strike.
+            </p>
+            <div class="menu-actions">
+              <button id="btn-play" class="btn btn-primary" type="button">PLAY</button>
+              <button id="btn-levels" class="btn btn-secondary" type="button">LEVELS</button>
+              <button id="btn-instructions" class="btn btn-ghost" type="button">INSTRUCTIONS</button>
+            </div>
+            <div class="quick-controls" aria-label="Quick controls">
+              <span><kbd>WASD</kbd>/<kbd>ARROWS</kbd> Move</span>
+              <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Pigment</span>
+              <span><kbd>SPACE</kbd> Flash</span>
+              <span><kbd>P</kbd> Pause</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Selection (Strictly 3 Levels) -->
+        <section id="screen-levels" class="menu-screen" aria-label="Level Selection">
+          <div class="menu-card wide-card">
+            <div class="screen-header">
+              <h2>SELECT STAGE</h2>
+              <p class="screen-desc">Three handcrafted chromatic jungle stages — master every network to escape.</p>
+            </div>
+            <div id="level-cards" class="level-cards-grid"></div>
+            <div class="menu-actions compact">
+              <button id="btn-levels-back" class="btn btn-ghost" type="button">← BACK TO MENU</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Instructions Screen -->
+        <section id="screen-instructions" class="menu-screen" aria-label="Instructions">
+          <div class="menu-card wide-card">
+            <div class="screen-header">
+              <h2>HOW TO PLAY</h2>
+              <p class="screen-desc">Synchronize your pigment and stroboscope pulse to survive the neon jungle.</p>
+            </div>
+            <div class="instructions-grid">
+              <div class="info-panel">
+                <h3>CONTROLS</h3>
+                <ul class="controls-list">
+                  <li><kbd>WASD</kbd> / <kbd>↑ ↓ ← →</kbd> <span>Move Chameleon</span></li>
+                  <li><kbd>1</kbd> <span class="dot dot-red"></span> <span>Shift to Red Pigment</span></li>
+                  <li><kbd>2</kbd> <span class="dot dot-green"></span> <span>Shift to Green Pigment</span></li>
+                  <li><kbd>3</kbd> <span class="dot dot-blue"></span> <span>Shift to Blue Pigment</span></li>
+                  <li><kbd>SPACE</kbd> <span>Trigger Stroboscope Flash</span></li>
+                  <li><kbd>P</kbd> <span>Pause / Resume Game</span></li>
+                  <li><kbd>R</kbd> <span>Restart Current Level</span></li>
+                  <li><kbd>ESC</kbd> <span>Return to Main Menu</span></li>
+                </ul>
+              </div>
+              <div class="info-panel">
+                <h3>MECHANICS</h3>
+                <ul class="tips-list">
+                  <li><strong>Chromatic Vines:</strong> Colored vine bridges turn solid when your pigment matches or when their linked stroboscope node is activated.</li>
+                  <li><strong>Rotating Gears:</strong> Match the gear's pigment ring and press <kbd>SPACE</kbd> as the glowing safe boarding gap aligns with the docking piers to freeze it.</li>
+                  <li><strong>Tide Currents:</strong> Water flows between <em>FLOOD</em> and <em>EBB</em>, reversing tidal gear rotation and gently pushing you across wet bridges.</li>
+                  <li><strong>Predator Eyes:</strong> Camouflage eyes hide in the vines. Matching their color keeps you stealthy; flashing <kbd>SPACE</kbd> briefly dazzles them!</li>
+                </ul>
+              </div>
+            </div>
+            <div class="menu-actions compact">
+              <button id="btn-instructions-back" class="btn btn-primary" type="button">BACK TO MENU</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pause Menu -->
+        <section id="screen-pause" class="menu-screen" aria-label="Pause Menu">
+          <div class="menu-card compact-card">
+            <h2 class="state-title pause-title">PAUSED</h2>
+            <p class="screen-desc">The stroboscope field is suspended.</p>
+            <div class="menu-actions vertical">
+              <button id="btn-resume" class="btn btn-primary" type="button">RESUME</button>
+              <button id="btn-pause-restart" class="btn btn-secondary" type="button">RESTART STAGE</button>
+              <button id="btn-pause-levels" class="btn btn-ghost" type="button">LEVEL SELECT</button>
+              <button id="btn-pause-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Completed Screen -->
+        <section id="screen-level-complete" class="menu-screen" aria-label="Level Completed">
+          <div class="menu-card compact-card">
+            <p class="hero-kicker success-kicker">PATHWAY SYNCHRONIZED</p>
+            <h2 id="complete-title" class="state-title success-title">STAGE CLEARED</h2>
+            <div class="stats-grid">
+              <div class="stat-box">
+                <span class="stat-label">STAGE SCORE</span>
+                <span id="complete-score" class="stat-value">0</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">TIME</span>
+                <span id="complete-time" class="stat-value">00:00</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">TIME BONUS</span>
+                <span id="complete-bonus" class="stat-value">+0</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">BEST SCORE</span>
+                <span id="complete-best" class="stat-value">0</span>
+              </div>
+            </div>
+            <div class="menu-actions">
+              <button id="btn-next-level" class="btn btn-primary" type="button">NEXT STAGE</button>
+              <button id="btn-complete-replay" class="btn btn-secondary" type="button">REPLAY</button>
+              <button id="btn-complete-menu" class="btn btn-ghost" type="button">MENU</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Game Over Screen -->
+        <section id="screen-game-over" class="menu-screen" aria-label="Game Over">
+          <div class="menu-card compact-card">
+            <p class="hero-kicker danger-kicker">SIGNAL LOST</p>
+            <h2 class="state-title danger-title">GAME OVER</h2>
+            <p id="gameover-reason" class="screen-desc">The jungle gears and predators overwhelmed your pigment sync.</p>
+            <div class="stats-grid two-col">
+              <div class="stat-box">
+                <span class="stat-label">SCORE</span>
+                <span id="gameover-score" class="stat-value">0</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">STAGE</span>
+                <span id="gameover-level" class="stat-value">1 / 3</span>
+              </div>
+            </div>
+            <div class="menu-actions">
+              <button id="btn-retry" class="btn btn-primary" type="button">TRY AGAIN</button>
+              <button id="btn-gameover-levels" class="btn btn-secondary" type="button">LEVELS</button>
+              <button id="btn-gameover-menu" class="btn btn-ghost" type="button">MENU</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Final Victory Screen -->
+        <section id="screen-victory" class="menu-screen" aria-label="Final Victory">
+          <div class="menu-card hero-card">
+            <img src="assets/images/chameleon-emblem.svg" alt="Victory Emblem" class="hero-emblem victory-emblem" />
+            <p class="hero-kicker success-kicker">JUNGLE ESCAPED</p>
+            <h2 class="state-title victory-title">CHROMATIC MASTER</h2>
+            <p class="game-subtitle">
+              All three stroboscope networks are frozen in harmony. You mastered the tide currents and escaped the chromatic jungle!
+            </p>
+            <div class="stats-grid">
+              <div class="stat-box">
+                <span class="stat-label">TOTAL SCORE</span>
+                <span id="victory-score" class="stat-value">0</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">TOTAL TIME</span>
+                <span id="victory-time" class="stat-value">00:00</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">STAGES CLEARED</span>
+                <span class="stat-value">3 / 3</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">HIGH SCORE</span>
+                <span id="victory-best" class="stat-value">0</span>
+              </div>
+            </div>
+            <div class="menu-actions">
+              <button id="btn-play-again" class="btn btn-primary" type="button">PLAY AGAIN</button>
+              <button id="btn-victory-levels" class="btn btn-secondary" type="button">LEVELS</button>
+              <button id="btn-victory-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <!-- Transient diegetic notification banner -->
       <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
