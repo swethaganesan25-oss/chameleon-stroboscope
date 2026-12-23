@@ -113,6 +113,52 @@
       }
     }
 
+    evaluateGearSync(gear, pulse) {
+      if (!gear || !pulse) return { status: "none", error: Math.PI };
+
+      const d = CS.dist(pulse.x, pulse.y, gear.x, gear.y);
+      if (d > pulse.maxR + gear.radius * 0.65) {
+        return { status: "out_of_range", error: Math.PI };
+      }
+
+      if (gear.pigment && gear.pigment !== "neutral" && pulse.pigment !== gear.pigment) {
+        return { status: "wrong_pigment", required: gear.pigment, error: Math.PI };
+      }
+
+      // Compute angular distance from safe boarding alignment
+      const error = gear.getAlignmentError ? gear.getAlignmentError() : Math.abs(CS.normalizeAngle(gear.angle - (gear.targetAngle || 0)));
+      const perfectWindow = (gear.safeArc || 0.55) * (pulse.freqBonus ? 1.25 : 1.0);
+      const nearWindow = perfectWindow * 1.95;
+
+      if (error <= perfectWindow) {
+        return {
+          status: "perfect_sync",
+          error,
+          freqBonus: pulse.freqBonus,
+          freezeBonus: pulse.freqBonus ? 1.45 : 1.0,
+        };
+      }
+
+      if (error <= nearWindow) {
+        return {
+          status: "near_sync",
+          error,
+          freqBonus: pulse.freqBonus,
+          freezeBonus: pulse.freqBonus ? 0.95 : 0.72,
+        };
+      }
+
+      return { status: "off_timing", error };
+    }
+
+    evaluateNodeActivation(node, pulse) {
+      if (!node || !pulse) return false;
+      const d = CS.dist(pulse.x, pulse.y, node.x, node.y);
+      if (d > pulse.maxR + (node.radius || 22)) return false;
+      if (node.pigment !== "neutral" && node.pigment !== pulse.pigment) return false;
+      return true;
+    }
+
     render(ctx) {
       // Expanding strobe rings
       ctx.save();
@@ -157,5 +203,101 @@
     }
   }
 
+  class StrobeNode {
+    constructor(opts) {
+      this.id = opts.id;
+      this.x = opts.x;
+      this.y = opts.y;
+      this.radius = opts.radius || 20;
+      this.pigment = opts.pigment || "red";
+      this.linkedGearIds = opts.linkedGearIds || [];
+      this.linkedVineIds = opts.linkedVineIds || [];
+      this.active = Boolean(opts.active);
+      this.chargeTimer = this.active ? 999 : 0;
+      this.permanent = opts.permanent !== false;
+      this.pulseAnim = 0;
+      this.label = opts.label || "";
+    }
+
+    activate(duration) {
+      const wasActive = this.active;
+      this.active = true;
+      this.chargeTimer = this.permanent ? 999 : duration || 8;
+      this.pulseAnim = 1;
+      return !wasActive;
+    }
+
+    update(dt) {
+      if (this.pulseAnim > 0) this.pulseAnim = Math.max(0, this.pulseAnim - dt * 2.2);
+      if (this.active && !this.permanent) {
+        this.chargeTimer -= dt;
+        if (this.chargeTimer <= 0) {
+          this.active = false;
+          this.chargeTimer = 0;
+        }
+      }
+    }
+
+    render(ctx, elapsed) {
+      const p = CS.PIGMENTS[this.pigment] || CS.PIGMENTS.neutral;
+      ctx.save();
+      ctx.translate(this.x, this.y);
+
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 4.5);
+
+      // Outer halo ring
+      ctx.strokeStyle = p.hex;
+      ctx.globalAlpha = this.active ? 0.9 : 0.4 + pulse * 0.25;
+      ctx.lineWidth = this.active ? 3.2 : 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius + 7 + this.pulseAnim * 12 + (this.active ? 2 : 0), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Base stone pedestal
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#062119";
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crystal core diamond
+      ctx.save();
+      ctx.rotate(elapsed * (this.active ? 1.8 : 0.4));
+      ctx.fillStyle = this.active ? p.bright : p.dark;
+      ctx.strokeStyle = p.hex;
+      ctx.lineWidth = 2.4;
+      ctx.shadowColor = p.hex;
+      ctx.shadowBlur = this.active ? 22 : 8;
+      ctx.beginPath();
+      const s = this.radius * 0.62;
+      ctx.moveTo(0, -s);
+      ctx.lineTo(s * 0.85, 0);
+      ctx.lineTo(0, s);
+      ctx.lineTo(-s * 0.85, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Center sparkle when active
+      if (this.active) {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.2 + pulse * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (this.label) {
+        ctx.font = "700 10px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = this.active ? "#ffffff" : p.bright;
+        ctx.fillText(this.label, 0, this.radius + 22);
+      }
+
+      ctx.restore();
+    }
+  }
+
   CS.Stroboscope = Stroboscope;
+  CS.StrobeNode = StrobeNode;
 })();
